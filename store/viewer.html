@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>College Store Inventory Viewer</title>
+    <!-- Font Awesome for Icons --><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* --- CSS STYLES --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f8f9fa; /* Light background */
+            color: #343a40; /* Dark text */
+        }
+        header {
+            background-color: #4CAF50; /* Green */
+            color: white;
+            padding: 25px 0;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        header h1 { margin: 0; font-size: 2.2em; }
+        header p { margin: 5px 0 0; font-size: 1.1em; opacity: 0.9; }
+
+        main {
+            max-width: 1300px; /* Wider main content */
+            margin: 30px auto;
+            padding: 0 25px;
+        }
+        
+        /* Category Navigation */
+        #category-nav {
+            display: flex;
+            flex-wrap: wrap; /* Allow wrapping for many buttons */
+            gap: 12px;
+            margin-bottom: 35px;
+            padding: 10px 0;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .nav-button {
+            padding: 10px 20px;
+            border: 1px solid #ced4da;
+            border-radius: 25px; /* More rounded */
+            background-color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            white-space: nowrap;
+            font-weight: 600;
+            color: #495057;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .nav-button:hover {
+            border-color: #4CAF50;
+            color: #4CAF50;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+        .nav-button.active {
+            background-color: #4CAF50; /* Active green */
+            color: white;
+            border-color: #4CAF50;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+        .nav-button i {
+            font-size: 1.1em;
+        }
+
+        /* Item Grid */
+        #item-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px; /* Increased gap */
+        }
+        .item-card {
+            background-color: white;
+            padding: 20px;
+            border-radius: 12px; /* More rounded */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border-left: 6px solid transparent; /* Highlight border */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .item-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+        .item-card h3 { 
+            margin-top: 0; 
+            color: #343a40; 
+            font-size: 1.3em; 
+            margin-bottom: 10px;
+        }
+        .item-card p { 
+            margin: 4px 0; 
+            font-size: 0.95em; 
+            color: #6c757d; 
+        }
+        .item-card p strong {
+            color: #343a40;
+        }
+
+        /* Stock Status */
+        .status {
+            font-weight: 700;
+            padding: 8px 15px;
+            border-radius: 20px; /* Pill shape */
+            display: inline-block;
+            font-size: 0.88em;
+            margin-top: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            transition: background-color 0.5s, color 0.5s; /* Visual transition */
+        }
+        .in-stock {
+            background-color: #e8f5e9; /* Light Green */
+            color: #2e7d32; /* Dark Green */
+            border-left-color: #2e7d32;
+        }
+        .out-of-stock {
+            background-color: #ffebee; /* Light Red */
+            color: #d32f2f; /* Dark Red */
+            border-left-color: #d32f2f;
+        }
+        .low-stock {
+            background-color: #fffde7; /* Light Yellow */
+            color: #fbc02d; /* Dark Yellow */
+            border-left-color: #fbc02d;
+        }
+
+        #section-title {
+            color: #343a40;
+            margin-bottom: 25px;
+            font-size: 1.8em;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+        }
+        #item-grid p {
+            text-align: center;
+            font-size: 1.1em;
+            color: #6c757d;
+            grid-column: 1 / -1; /* Span across all columns */
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🛍️ Campus Essentials Store Inventory</h1>
+        <p>Your one-stop shop for daily needs and essentials.</p>
+        <p>Open the Admin Panel in another tab to see real-time stock updates!</p>
+    </header>
+
+    <main>
+        <nav id="category-nav">
+            <!-- Category buttons are populated here by JavaScript --></nav>
+
+        <section id="item-list-container">
+            <h2 id="section-title">All Items</h2>
+            <div id="item-grid">
+                <p>Initializing inventory system...</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- JAVASCRIPT LOGIC ---
+        
+        // Configuration
+        const POLLING_INTERVAL = 1000; // Check for updates every 1 second
+        const STOCK_KEY = 'collegeStoreInventory'; // Key for local storage "database"
+
+        // Detailed Categories with Font Awesome Icons
+        const categories = [
+            { id: "all", name: "All Items", icon: "fa-solid fa-boxes-stacked" },
+            { id: "dairy_eggs", name: "Dairy & Eggs", icon: "fa-solid fa-egg" },
+            { id: "fruits_vegetables", name: "Fruits & Veggies", icon: "fa-solid fa-carrot" },
+            { id: "noodles_snacks", name: "Noodles & Snacks", icon: "fa-solid fa-cookie-bite" },
+            { id: "bakery_bread", name: "Bakery & Bread", icon: "fa-solid fa-bread-slice" },
+            { id: "spices_staples", name: "Spices & Staples", icon: "fa-solid fa-bowl-rice" },
+            { id: "dry_fruits_nuts", name: "Dry Fruits & Nuts", icon: "fa-solid fa-seedling" },
+            { id: "beverages", name: "Beverages", icon: "fa-solid fa-mug-hot" },
+            { id: "personal_care", name: "Personal Care", icon: "fa-solid fa-soap" },
+            { id: "spiritual", name: "Spiritual Items", icon: "fa-solid fa-om" },
+            { id: "cleaning_home", name: "Cleaning & Home", icon: "fa-solid fa-broom" }
+        ];
+
+        // DOM Elements
+        const itemGrid = document.getElementById('item-grid');
+        const categoryNav = document.getElementById('category-nav');
+        const sectionTitle = document.getElementById('section-title');
+
+        // State variables
+        let currentInventory = [];
+        let currentCategory = 'all';
+
+        // --- MOCK DATABASE (Local Storage) ---
+        // Initializes or retrieves the shared inventory data.
+        function getInventoryFromStorage() {
+            const storedData = localStorage.getItem(STOCK_KEY);
+            if (storedData) {
+                return JSON.parse(storedData);
+            } else {
+                // Initial detailed data set for demonstration
+                const initialData = [
+                    // Dairy & Eggs
+                    { id: 101, name: "Amul Toned Milk (500ml)", category: "dairy_eggs", price: 25.00, quantity: 50, status: "IN_STOCK" },
+                    { id: 102, name: "Amul Butter (100gm)", category: "dairy_eggs", price: 55.00, quantity: 15, status: "IN_STOCK" },
+                    { id: 103, name: "Fresh Eggs (Tray of 6)", category: "dairy_eggs", price: 40.00, quantity: 0, status: "OUT_OF_STOCK" },
+                    { id: 104, name: "Curd (200gm)", category: "dairy_eggs", price: 20.00, quantity: 10, status: "IN_STOCK" },
+                    { id: 105, name: "Paneer (200gm)", category: "dairy_eggs", price: 80.00, quantity: 2, status: "LOW_STOCK" },
+                    
+                    // Fruits & Vegetables
+                    { id: 201, name: "Banana (per piece)", category: "fruits_vegetables", price: 8.00, quantity: 5, status: "LOW_STOCK" },
+                    { id: 202, name: "Tomato (1kg)", category: "fruits_vegetables", price: 45.00, quantity: 25, status: "IN_STOCK" },
+                    { id: 203, name: "Potato (1kg)", category: "fruits_vegetables", price: 30.00, quantity: 0, status: "OUT_OF_STOCK" },
+                    { id: 204, name: "Onion (500gm)", category: "fruits_vegetables", price: 20.00, quantity: 30, status: "IN_STOCK" },
+                    { id: 205, name: "Green Chili (100gm)", category: "fruits_vegetables", price: 15.00, quantity: 8, status: "IN_STOCK" },
+
+                    // Noodles & Snacks
+                    { id: 301, name: "Maggi 2-Minute Noodles", category: "noodles_snacks", price: 15.00, quantity: 120, status: "IN_STOCK" },
+                    { id: 302, name: "Cup Noodles (Spicy)", category: "noodles_snacks", price: 50.00, quantity: 2, status: "LOW_STOCK" },
+                    { id: 303, name: "Lays Chips (Classic, Large)", category: "noodles_snacks", price: 20.00, quantity: 40, status: "IN_STOCK" },
+                    { id: 304, name: "Parle G Biscuits", category: "noodles_snacks", price: 10.00, quantity: 60, status: "IN_STOCK" },
+                    { id: 305, name: "Kurkure Masala Munch", category: "noodles_snacks", price: 10.00, quantity: 0, status: "OUT_OF_STOCK" },
+
+                    // Bakery & Bread
+                    { id: 401, name: "Whole Wheat Bread Loaf", category: "bakery_bread", price: 40.00, quantity: 10, status: "IN_STOCK" },
+                    { id: 402, name: "Cream Bun", category: "bakery_bread", price: 12.00, quantity: 0, status: "OUT_OF_STOCK" },
+                    { id: 403, name: "Chocolate Muffin", category: "bakery_bread", price: 30.00, quantity: 5, status: "LOW_STOCK" },
+
+                    // Spices & Staples
+                    { id: 501, name: "Turmeric Powder (100gm)", category: "spices_staples", price: 35.00, quantity: 20, status: "IN_STOCK" },
+                    { id: 502, name: "Cumin Seeds (50gm)", category: "spices_staples", price: 25.00, quantity: 12, status: "IN_STOCK" },
+                    { id: 503, name: "Red Chili Powder (100gm)", category: "spices_staples", price: 40.00, quantity: 18, status: "IN_STOCK" },
+                    { id: 504, name: "Salt (1kg)", category: "spices_staples", price: 20.00, quantity: 50, status: "IN_STOCK" },
+                    { id: 505, name: "Sugar (500gm)", category: "spices_staples", price: 28.00, quantity: 45, status: "IN_STOCK" },
+                    { id: 506, name: "Basmati Rice (1kg)", category: "spices_staples", price: 70.00, quantity: 10, status: "IN_STOCK" },
+                    { id: 507, name: "Toor Dal (500gm)", category: "spices_staples", price: 60.00, quantity: 8, status: "IN_STOCK" },
+                    { id: 508, name: "Cooking Oil (1L)", category: "spices_staples", price: 120.00, quantity: 3, status: "LOW_STOCK" },
+
+
+                    // Dry Fruits & Nuts
+                    { id: 601, name: "Almonds (100gm)", category: "dry_fruits_nuts", price: 100.00, quantity: 15, status: "IN_STOCK" },
+                    { id: 602, name: "Cashews (50gm)", category: "dry_fruits_nuts", price: 80.00, quantity: 8, status: "IN_STOCK" },
+                    { id: 603, name: "Raisins (100gm)", category: "dry_fruits_nuts", price: 60.00, quantity: 0, status: "OUT_OF_STOCK" },
+
+                    // Beverages
+                    { id: 701, name: "Coca-Cola (600ml)", category: "beverages", price: 35.00, quantity: 25, status: "IN_STOCK" },
+                    { id: 702, name: "Frooti (200ml)", category: "beverages", price: 15.00, quantity: 30, status: "IN_STOCK" },
+                    { id: 703, name: "Tea Bags (Small Pack)", category: "beverages", price: 60.00, quantity: 10, status: "IN_STOCK" },
+                    { id: 704, name: "Instant Coffee Sachet", category: "beverages", price: 10.00, quantity: 0, status: "OUT_OF_STOCK" },
+
+                    // Personal Care
+                    { id: 801, name: "Dettol Soap", category: "personal_care", price: 40.00, quantity: 20, status: "IN_STOCK" },
+                    { id: 802, name: "Shampoo Sachet (Head & Shoulders)", category: "personal_care", price: 5.00, quantity: 15, status: "IN_STOCK" },
+                    { id: 803, name: "Toothpaste (Small)", category: "personal_care", price: 60.00, quantity: 8, status: "IN_STOCK" },
+                    { id: 804, name: "Razor (Disposable)", category: "personal_care", price: 20.00, quantity: 0, status: "OUT_OF_STOCK" },
+
+                    // Spiritual Items
+                    { id: 901, name: "Tulsi Mala (108 Beads)", category: "spiritual", price: 85.00, quantity: 1, status: "LOW_STOCK" },
+                    { id: 902, name: "Incense Sticks (Pack)", category: "spiritual", price: 30.00, quantity: 10, status: "IN_STOCK" },
+                    { id: 903, name: "Kumkum Powder", category: "spiritual", price: 20.00, quantity: 5, status: "LOW_STOCK" },
+
+                    // Cleaning & Home
+                    { id: 1001, name: "Detergent Powder (500gm)", category: "cleaning_home", price: 70.00, quantity: 8, status: "IN_STOCK" },
+                    { id: 1002, name: "Dishwashing Bar", category: "cleaning_home", price: 25.00, quantity: 12, status: "IN_STOCK" },
+                ];
+                localStorage.setItem(STOCK_KEY, JSON.stringify(initialData));
+                return initialData;
+            }
+        }
+
+        // Helper function to format status text
+        function formatStatus(code) {
+            if (code === "IN_STOCK") return "In Stock";
+            if (code === "OUT_OF_STOCK") return "Out of Stock";
+            if (code === "LOW_STOCK") return "Low Stock!";
+            return "N/A";
+        }
+
+        // --- RENDERING & INTERACTION FUNCTIONS ---
+
+        /** Creates the HTML for a single item card. */
+        function createItemCard(item) {
+            const statusClass = item.status.toLowerCase().replace('_', '-');
+            const displayQuantity = item.status === "OUT_OF_STOCK" ? "Sold Out" : `${item.quantity} available`;
+            
+            return `
+                <div class="item-card ${statusClass}" data-category="${item.category}" data-id="${item.id}">
+                    <h3>${item.name}</h3>
+                    <p>Price: <strong>₹${item.price.toFixed(2)}</strong></p>
+                    <p>Category: ${item.category.replace('_', ' ').split(' ').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')}</p>
+                    <p>Remaining: <strong>${displayQuantity}</strong></p>
+                    <span class="status ${statusClass}">${formatStatus(item.status)}</span>
+                </div>
+            `;
+        }
+
+        /** Renders the inventory grid based on the current category. */
+        function renderInventory(category) {
+            const filteredItems = currentInventory.filter(item => 
+                category === 'all' || item.category === category
+            );
+
+            if (filteredItems.length === 0) {
+                itemGrid.innerHTML = `<p style="padding: 20px; text-align: center;">Nothing found in the selected category.</p>`;
+            } else {
+                itemGrid.innerHTML = filteredItems.map(createItemCard).join('');
+            }
+
+            // Update section title dynamically
+            const categoryName = categories.find(cat => cat.id === category)?.name || 'Unknown Category';
+            sectionTitle.innerHTML = category === 'all' ? 'All Items' : `Items in ${categoryName}`;
+        }
+
+        /** Handles category button clicks. */
+        function handleCategoryClick(event) {
+            const button = event.target.closest('.nav-button');
+            if (button) {
+                document.querySelectorAll('.nav-button').forEach(btn => 
+                    btn.classList.remove('active')
+                );
+                button.classList.add('active');
+
+                currentCategory = button.dataset.category;
+                renderInventory(currentCategory);
+            }
+        }
+
+        /** Builds the category navigation bar with icons. */
+        function buildCategoryNav() {
+            categoryNav.innerHTML = categories.map(cat => {
+                const isActive = cat.id === 'all' ? 'active' : '';
+                return `<button class="nav-button ${isActive}" data-category="${cat.id}">
+                            <i class="${cat.icon}"></i> ${cat.name}
+                        </button>`;
+            }).join('');
+            categoryNav.addEventListener('click', handleCategoryClick);
+        }
+        
+        /** Main polling loop to check for dynamic updates. */
+        function startPolling() {
+            setInterval(() => {
+                const newInventory = getInventoryFromStorage();
+                
+                // Compare the stringified versions to detect changes efficiently
+                if (JSON.stringify(newInventory) !== JSON.stringify(currentInventory)) {
+                    currentInventory = newInventory;
+                    renderInventory(currentCategory);
+                    // console.log(`[Viewer] Inventory updated at ${new Date().toLocaleTimeString()}`);
+                }
+            }, POLLING_INTERVAL);
+        }
+
+        // --- INITIALIZATION ---
+        buildCategoryNav();
+        currentInventory = getInventoryFromStorage();
+        renderInventory(currentCategory);
+        startPolling();
+    </script>
+</body>
+</html>

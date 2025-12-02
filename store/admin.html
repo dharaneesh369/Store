@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Stock Control</title>
+    <!-- Font Awesome for Icons --><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        /* --- ADMIN CSS STYLES --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            padding: 20px;
+        }
+        header {
+            background-color: #4CAF50; /* Green */
+            color: white;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        header h1 { margin: 0; font-size: 1.8em; }
+        main { max-width: 1300px; margin: 0 auto; padding: 0 25px; } /* Wider main */
+        
+        #admin-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 25px; /* Increased gap */
+        }
+        .admin-card {
+            background-color: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            border-left: 6px solid #ccc; /* Default border */
+            transition: border-left-color 0.3s ease;
+        }
+        .admin-card h3 { color: #343a40; margin-top: 0; font-size: 1.25em; margin-bottom: 10px; }
+        .admin-card p { margin: 5px 0; color: #6c757d; }
+        .admin-card p strong { color: #343a40; }
+
+        .current-stock-label { font-size: 1.05em; margin-bottom: 10px; }
+        .stock-value { font-weight: bold; margin-left: 5px; }
+
+        .in-stock-admin { color: #2e7d32; }
+        .low-stock-admin { color: #fbc02d; }
+        .out-of-stock-admin { color: #d32f2f; }
+
+        .stock-control { display: flex; align-items: center; gap: 10px; margin-top: 15px; }
+        .stock-control label { font-weight: 600; font-size: 0.95em; white-space: nowrap; }
+        .stock-control input[type="number"] {
+            width: 80px;
+            padding: 8px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+            font-size: 1em;
+            text-align: center;
+        }
+        .update-button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.3s ease, transform 0.1s;
+            background-color: #4CAF50; /* Green */
+            color: white;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+            font-size: 0.95em;
+        }
+        .update-button:hover {
+            background-color: #43A047;
+        }
+        .update-button:active {
+            transform: scale(0.98);
+        }
+
+        #message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+            font-weight: bold;
+            font-size: 1em;
+            animation: fadeInOut 4s forwards;
+            position: sticky;
+            top: 20px;
+            z-index: 1000;
+        }
+        .msg-success { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        .msg-error { background-color: #ffebee; color: #d32f2f; border: 1px solid #ffcdd2; }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(-20px); }
+            10% { opacity: 1; transform: translateY(0); }
+            90% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-20px); }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🔐 Store Admin Panel</h1>
+        <p>Manage inventory in real-time. Changes instantly reflect on the customer-facing page.</p>
+    </header>
+
+    <main>
+        <div id="message"></div>
+        <div id="admin-grid">
+            <p style="text-align: center; font-size: 1.1em; color: #6c757d;">Loading items... Please open **viewer.html** in another tab first to initialize the inventory data.</p>
+        </div>
+    </main>
+
+    <script>
+        // --- ADMIN JAVASCRIPT LOGIC ---
+        const STOCK_KEY = 'collegeStoreInventory'; // Must match the Viewer page key
+        const LOW_STOCK_THRESHOLD = 5; // Items <= this quantity are "Low Stock"
+
+        const adminGrid = document.getElementById('admin-grid');
+        const messageBox = document.getElementById('message');
+
+        // Helper function to save inventory (simulates API POST/PUT)
+        function saveInventoryToStorage(inventory) {
+            localStorage.setItem(STOCK_KEY, JSON.stringify(inventory));
+        }
+
+        // Helper function to get inventory (simulates API GET)
+        function getInventoryFromStorage() {
+            const storedData = localStorage.getItem(STOCK_KEY);
+            return storedData ? JSON.parse(storedData) : [];
+        }
+
+        // Helper to determine status based on quantity
+        function getStatus(quantity) {
+            if (quantity <= 0) return "OUT_OF_STOCK";
+            if (quantity <= LOW_STOCK_THRESHOLD) return "LOW_STOCK";
+            return "IN_STOCK";
+        }
+
+        // --- RENDERING ---
+        function renderAdminInventory(inventory) {
+            adminGrid.innerHTML = ''; // Clear previous content
+            if (inventory.length === 0) {
+                adminGrid.innerHTML = '<p style="text-align: center; font-size: 1.1em; color: #6c757d;">No items found. Please open **viewer.html** first in a separate tab to initialize the inventory data in your browser\'s local storage.</p>';
+                return;
+            }
+
+            inventory.forEach(item => {
+                const currentStatus = getStatus(item.quantity);
+                const stockClass = currentStatus.toLowerCase().replace('_', '-');
+                const card = document.createElement('div');
+                card.className = 'admin-card';
+                card.style.borderLeftColor = 
+                    stockClass === 'in-stock' ? '#4CAF50' : 
+                    (stockClass === 'low-stock' ? '#fbc02d' : '#d32f2f'); // Match header green, yellow, red
+
+                card.innerHTML = `
+                    <h3>${item.name}</h3>
+                    <p>Category: <strong>${item.category.replace('_', ' ').split(' ').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')}</strong></p>
+                    <p class="current-stock-label">Current Stock: <span id="stock-${item.id}" class="stock-value ${stockClass}-admin">${item.quantity}</span></p>
+                    
+                    <label for="quantity-${item.id}">Set New Quantity:</label>
+                    <div class="stock-control">
+                        <input type="number" id="quantity-${item.id}" value="${item.quantity}" min="0">
+                        <button class="update-button" data-id="${item.id}">UPDATE</button>
+                    </div>
+                `;
+                adminGrid.appendChild(card);
+            });
+
+            // Attach event listeners to the new update buttons
+            document.querySelectorAll('.update-button').forEach(button => {
+                button.addEventListener('click', handleUpdateStock);
+            });
+        }
+
+        // --- EVENT HANDLER ---
+        function handleUpdateStock(event) {
+            const itemId = parseInt(event.target.dataset.id);
+            const quantityInput = document.getElementById(`quantity-${itemId}`);
+            const newQuantity = parseInt(quantityInput.value);
+
+            if (isNaN(newQuantity) || newQuantity < 0) {
+                showMessage("❌ Error: Please enter a valid non-negative number.", 'error');
+                return;
+            }
+
+            let inventory = getInventoryFromStorage();
+            const itemIndex = inventory.findIndex(item => item.id === itemId);
+
+            if (itemIndex > -1) {
+                // Update the item's properties
+                inventory[itemIndex].quantity = newQuantity;
+                inventory[itemIndex].status = getStatus(newQuantity);
+                
+                // Save to storage (simulating successful API write)
+                saveInventoryToStorage(inventory);
+
+                // Update the visual representation on the Admin panel instantly
+                const stockElement = document.getElementById(`stock-${itemId}`);
+                stockElement.textContent = newQuantity;
+                const newStockClass = inventory[itemIndex].status.toLowerCase().replace('_', '-');
+                stockElement.className = `stock-value ${newStockClass}-admin`;
+                
+                // Update card border color visually
+                stockElement.closest('.admin-card').style.borderLeftColor = 
+                    newStockClass === 'in-stock' ? '#4CAF50' : (newStockClass === 'low-stock' ? '#fbc02d' : '#d32f2f');
+
+
+                showMessage(`✅ Successfully updated ${inventory[itemIndex].name} to ${newQuantity}.`, 'success');
+            } else {
+                 showMessage('❌ Error: Item not found.', 'error');
+            }
+        } // End of handleUpdateStock
+
+        function showMessage(text, type) {
+            // Reset message to restart animation
+            messageBox.style.display = 'none'; 
+            messageBox.textContent = text;
+            messageBox.className = type === 'success' ? 'msg-success' : 'msg-error';
+            // Force reflow/repaint to ensure animation restarts
+            void messageBox.offsetWidth; 
+            messageBox.style.display = 'block';
+            
+            // Auto-hide message (animation handles the fade out)
+            setTimeout(() => {
+                messageBox.style.display = 'none';
+            }, 3900); // Slightly less than 4s animation duration
+        }
+
+        // --- INITIALIZATION ---
+        // We render the initial inventory on load
+        const initialInventory = getInventoryFromStorage();
+        renderAdminInventory(initialInventory);
+        
+        // This sets up an interval to refresh the Admin view in case the Viewer initialized data late
+        // or to pick up changes from a completely separate Admin session.
+        setInterval(() => {
+            const currentData = getInventoryFromStorage();
+            // Simple check to see if the overall structure of the inventory has changed 
+            // (e.g., if a new item was added, although this current mock doesn't support adding)
+            if (initialInventory.length !== currentData.length) {
+                renderAdminInventory(currentData);
+            }
+        }, 5000); // Check every 5 seconds for structure changes
+    </script>
+</body>
+</html>
